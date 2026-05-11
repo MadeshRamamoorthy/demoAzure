@@ -1,0 +1,45 @@
+_format_version: "3.0"
+_info:
+  select_tags:
+    - ai-hello-world
+
+# Hello-world Kong AI Gateway config for Azure AI Foundry.
+# Konnect CP manages config; this is synced to the Azure DP via deck/Konnect.
+#
+# Apply with:
+#   deck gateway sync kong.yaml \
+#     --konnect-token "$KONNECT_PAT" \
+#     --konnect-control-plane-name "$KONNECT_CP_NAME"
+
+services:
+  - name: ai-hello-world
+    # Required by Kong but unused: ai-proxy rewrites the upstream to Azure.
+    url: http://placeholder.invalid
+    routes:
+      - name: chat
+        paths:
+          - /hello-ai
+        methods:
+          - POST
+        strip_path: true
+    plugins:
+      - name: ai-proxy
+        config:
+          route_type: "llm/v1/chat"
+          auth:
+            # Azure AI Foundry API key. Stored as a Konnect secret / vault ref in real use.
+            header_name: "api-key"
+            header_value: "${{ env "DECK_AZURE_API_KEY" }}"
+          model:
+            provider: "azure"
+            # e.g. gpt-4o-mini, gpt-4o, gpt-35-turbo - must match your Foundry deployment name.
+            name: "${{ env "DECK_AZURE_DEPLOYMENT" }}"
+            options:
+              azure_instance: "${{ env "DECK_AZURE_INSTANCE" }}"   # e.g. my-foundry-resource
+              azure_deployment_id: "${{ env "DECK_AZURE_DEPLOYMENT" }}"
+              azure_api_version: "2024-06-01"
+              max_tokens: 256
+              temperature: 0.7
+          logging:
+            log_statistics: true
+            log_payloads: false
