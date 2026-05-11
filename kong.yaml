@@ -1,0 +1,44 @@
+_format_version: "3.0"
+_info:
+  select_tags:
+    - ai-hello-world-bedrock
+
+# Hello-world Kong AI Gateway config for AWS Bedrock.
+# Konnect CP manages config; this is synced to a DP (Azure or AWS) via deck/Konnect.
+#
+# Apply with:
+#   deck gateway sync kong.yaml \
+#     --konnect-token "$KONNECT_PAT" \
+#     --konnect-control-plane-name "$KONNECT_CP_NAME"
+
+services:
+  - name: ai-hello-world-bedrock
+    # Required by Kong but unused: ai-proxy rewrites the upstream to Bedrock.
+    url: http://placeholder.invalid
+    routes:
+      - name: chat
+        paths:
+          - /hello-bedrock
+        methods:
+          - POST
+        strip_path: true
+    plugins:
+      - name: ai-proxy
+        config:
+          route_type: "llm/v1/chat"
+          # Bedrock uses SigV4. Kong reads AWS creds from these plugin fields
+          # (or, if omitted, from the DP's IAM role / standard AWS env vars).
+          model:
+            provider: "bedrock"
+            # e.g. anthropic.claude-3-5-sonnet-20240620-v1:0, meta.llama3-1-8b-instruct-v1:0
+            name: "${{ env "DECK_BEDROCK_MODEL" }}"
+            options:
+              bedrock:
+                aws_region: "${{ env "DECK_AWS_REGION" }}"
+                aws_access_key_id: "${{ env "DECK_AWS_ACCESS_KEY_ID" }}"
+                aws_secret_access_key: "${{ env "DECK_AWS_SECRET_ACCESS_KEY" }}"
+              max_tokens: 256
+              temperature: 0.7
+          logging:
+            log_statistics: true
+            log_payloads: false
